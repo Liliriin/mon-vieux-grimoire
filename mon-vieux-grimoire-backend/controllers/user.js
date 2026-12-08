@@ -3,24 +3,26 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
 
 exports.signup = async (req, res) => {
   const { email, password } = req.body;
 
-  
-  if (typeof email !== 'string' || !EMAIL_REGEX.test(email)) {
+  if (typeof email !== 'string') {
     return res.status(400).json({ message: 'Adresse e-mail invalide.' });
   }
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-    return res
-      .status(400)
-      .json({ message: `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.` });
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    return res.status(400).json({ message: 'Adresse e-mail invalide.' });
+  }
+  if (typeof password !== 'string' || password.length === 0) {
+    return res.status(400).json({ message: 'Le mot de passe est requis.' });
   }
 
   try {
     const hash = await bcrypt.hash(password, 10);
-    await new User({ email, password: hash }).save();
+    await new User({ email: normalizedEmail, password: hash }).save();
     res.status(201).json({ message: 'Utilisateur créé !' });
   } catch (error) {
     if (error.code === 11000) {
@@ -41,7 +43,7 @@ exports.login = async (req, res) => {
 
   try {
     const user = await User.findOne({ email: email.trim().toLowerCase() });
-    
+
     if (!user) return res.status(401).json(invalidCredentials);
 
     const valid = await bcrypt.compare(password, user.password);
